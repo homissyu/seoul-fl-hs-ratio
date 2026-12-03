@@ -1,9 +1,14 @@
 name: update
 
+# 한 번 실행 = 수집 → 데이터 커밋 → Pages 배포 → (5분 채울 때까지 대기) → 다음 실행 예약.
+# GitHub 의 cron 은 늦거나 건너뛰는 일이 많아서, 실행이 스스로 다음 실행을 부르는 사슬로 돈다.
+# cron 은 사슬이 끊겼을 때 다시 잇는 예비용이다.
+# 멈추려면: gh workflow disable update
+
 on:
-  schedule:
-    - cron: "*/5 * * * *"   # GitHub 은 최소 5분 간격, 혼잡하면 늦게 돈다
   workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
   push:
     branches: [main]
     paths: ["docs/index.html", "*.py", ".github/workflows/update.yml"]
@@ -12,18 +17,27 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  actions: write
 
+# 실행 중 1개 + 대기 1개만 허용된다. 대기가 새로 들어오면 이전 대기는 취소되므로 사슬이 여러 갈래로 늘지 않는다.
 concurrency:
   group: update
   cancel-in-progress: false
 
+env:
+  PERIOD: 300  # 초
+
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - name: Mark start
+        run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - name: Collect
@@ -37,9 +51,9 @@ jobs:
           if git diff --cached --quiet; then
             echo "no change"
           else
-            git commit -m "chore: update ratio data"
-            git pull --rebase --autostash || true
-            git push
+            git commit -q -m "chore: update ratio data"
+            git pull -q --rebase || true
+            git push -q || echo "push failed; next run will retry"
           fi
 
       - uses: actions/configure-pages@v5
@@ -48,3 +62,16 @@ jobs:
           path: docs
       - id: deploy
         uses: actions/deploy-pages@v4
+
+      # 취소(cancel)된 실행은 다음 실행을 부르지 않는다
+      - name: Wait for next period
+        if: success() || failure()
+        run: |
+          left=$(( PERIOD - ($(date +%s) - STARTED) - 20 ))
+          if [ "$left" -gt 0 ]; then echo "sleep ${left}s"; sleep "$left"; fi
+
+      - name: Schedule next run
+        if: (success() || failure()) && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update.yml --ref main -R "$GITHUB_REPOSITORY"
