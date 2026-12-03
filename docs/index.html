@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>서울지역 외고 경쟁률</title>
+<style>
+:root {
+  --bg: #f4f4f2;
+  --surface: #fcfcfb;
+  --surface-2: #f0efec;
+  --border: #e2e1dc;
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --muted: #8a8984;
+  --accent: #2a78d6;
+  --bar: #2a78d6;
+  --ref: #52514e;
+  --up: #b42323;
+  --down: #1c5cab;
+  --mid: #f0efec;
+  --b3: #1c5cab; --b2: #5598e7; --b1: #b7d3f6;
+  --r1: #f6c9c4; --r2: #ec835a; --r3: #d03b3b; --r4: #9e2222;
+  --shadow: 0 1px 2px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111110; --surface: #1a1a19; --surface-2: #232321; --border: #33332f;
+    --text: #f0efec; --text-2: #c3c2b7; --muted: #8f8e86;
+    --accent: #3987e5; --bar: #3987e5; --ref: #c3c2b7; --up: #f08a8a; --down: #86b6ef;
+    --mid: #383835;
+    --b3: #86b6ef; --b2: #3987e5; --b1: #1c3f6e;
+    --r1: #5a2a26; --r2: #a8452a; --r3: #d03b3b; --r4: #f07a6e;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111110; --surface: #1a1a19; --surface-2: #232321; --border: #33332f;
+  --text: #f0efec; --text-2: #c3c2b7; --muted: #8f8e86;
+  --accent: #3987e5; --bar: #3987e5; --ref: #c3c2b7; --up: #f08a8a; --down: #86b6ef;
+  --mid: #383835;
+  --b3: #86b6ef; --b2: #3987e5; --b1: #1c3f6e;
+  --r1: #5a2a26; --r2: #a8452a; --r3: #d03b3b; --r4: #f07a6e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+header {
+  position: sticky; top: 0; z-index: 10; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-top: 12px; padding-bottom: 12px; }
+h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+.meta { color: var(--text-2); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.meta b { color: var(--text); font-weight: 600; }
+.spacer { flex: 1; }
+button, .seg button {
+  font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 5px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #0ca30c; margin-right: 6px; vertical-align: 1px; }
+.status-dot.loading { background: #fab219; }
+.status-dot.err { background: #d03b3b; }
+main { padding: 20px 0 48px; }
+section { margin-bottom: 28px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-2); font-size: 12.5px; margin: 0 0 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+.pad { padding: 16px; }
+
+/* KPI */
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.kpi { padding: 14px 16px; cursor: pointer; }
+.kpi:hover { border-color: var(--muted); }
+.kpi .name { font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; gap: 6px; }
+.kpi .big { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin: 4px 0 0; }
+.kpi .big small { font-size: 14px; font-weight: 500; color: var(--text-2); }
+.kpi .line { font-size: 12.5px; color: var(--text-2); }
+.delta { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.delta.up { color: var(--up); }
+.delta.zero { color: var(--muted); font-weight: 500; }
+.tag { font-size: 11px; color: var(--text-2); background: var(--surface-2); border-radius: 4px; padding: 0 6px; }
+.tag.under { color: var(--down); }
+.tag.over { color: var(--up); }
+.stale { color: #d03b3b; font-size: 11px; }
+
+/* 전형 선택 */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+
+/* heatmap */
+.scroll-x { overflow-x: auto; }
+table.hm { border-collapse: separate; border-spacing: 2px; width: 100%; min-width: 640px; }
+.hm th { font-size: 12.5px; font-weight: 600; color: var(--text-2); padding: 6px 8px; text-align: center; white-space: nowrap; }
+.hm th.row { text-align: left; color: var(--text); }
+.hm td { text-align: center; padding: 8px 4px; border-radius: 4px; min-width: 78px; cursor: default; }
+.hm td .r { font-weight: 700; font-size: 15px; }
+.hm td .n { font-size: 11px; opacity: .85; }
+.hm td.empty { background: transparent; color: var(--muted); }
+.hm td.sum { border-left: 2px solid var(--border); }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); margin-top: 10px; }
+.legend .sw { width: 26px; height: 12px; border-radius: 3px; display: inline-block; }
+.legend .lbl { margin: 0 8px 0 2px; }
+
+/* ranking bars */
+.rank { display: grid; grid-template-columns: minmax(120px, 170px) 1fr 92px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.rank .lab { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank .lab .s { color: var(--text-2); }
+.rank .track { position: relative; height: 18px; }
+.rank .fill { position: absolute; left: 0; top: 2px; height: 14px; background: var(--bar); border-radius: 0 4px 4px 0; }
+.rank .fill.under { opacity: .45; }
+.rank .refline { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1.5px dashed var(--ref); opacity: .6; }
+.rank .val { text-align: right; white-space: nowrap; }
+.rank .val b { font-weight: 700; }
+.rank-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+
+/* 원본 페이지 */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 10px 0; border-bottom: 1px solid var(--border); }
+.tabs button { border-radius: 8px 8px 0 0; border-bottom: none; background: transparent; }
+.tabs button[aria-selected="true"] { background: var(--surface-2); font-weight: 600; }
+.frame-wrap { position: relative; }
+iframe { display: block; width: 100%; height: 1500px; border: 0; background: #fff; border-radius: 0 0 12px 12px; }
+.open-link { font-size: 12.5px; color: var(--accent); text-decoration: none; padding: 8px 12px; display: inline-block; }
+
+#tip {
+  position: fixed; pointer-events: none; z-index: 50; background: var(--text); color: var(--surface);
+  font-size: 12.5px; padding: 8px 10px; border-radius: 8px; max-width: 280px; opacity: 0; transition: opacity .08s;
+  line-height: 1.45;
+}
+#tip b { font-weight: 700; }
+.err-box { color: #d03b3b; font-size: 13px; margin-bottom: 12px; }
+@media (max-width: 600px) {
+  .rank { grid-template-columns: 110px 1fr 70px; font-size: 12px; }
+  iframe { height: 1200px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <h1>서울지역 외고 경쟁률</h1>
+    <div class="meta">
+      <span><span class="status-dot loading" id="dot"></span>원본 기준 <b id="asof">-</b></span>
+      <span>수집 <b id="fetched">-</b> <span id="ago"></span></span>
+      <span id="deadline"></span>
+    </div>
+    <div class="spacer"></div>
+    <button id="reload" type="button">지금 다시 보기</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="errors"></div>
+
+  <section>
+    <h2>학교별 일반전형 경쟁률</h2>
+    <p class="sub">일반전형 지원인원 / 모집인원. 괄호는 전 전형 합계. 증감은 직전 기준시각 대비 지원인원 변화.</p>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <section>
+    <h2>학교 × 학과 경쟁률</h2>
+    <p class="sub">전형을 고르면 아래 두 차트가 함께 바뀝니다. 1.00 : 1 미만은 미달(파랑), 초과는 경쟁(빨강).</p>
+    <div class="seg" id="trackSeg" role="group" aria-label="전형 선택"></div>
+    <div class="card pad">
+      <div class="scroll-x"><table class="hm" id="heatmap"></table></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>학과별 경쟁률 순위</h2>
+    <p class="sub" id="rankSub">점선은 1.00 : 1.</p>
+    <div class="card pad">
+      <div class="rank-head"><span>학교 · 학과</span><span>경쟁률 (지원/모집)</span></div>
+      <div class="rank" id="rank"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>학교 × 전형 경쟁률</h2>
+    <p class="sub">전형별 합계 기준.</p>
+    <div class="card pad">
+      <div class="scroll-x"><table class="hm" id="trackMatrix"></table></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>원본 페이지</h2>
+    <p class="sub">uwayapply 경쟁률 페이지를 그대로 보여 줍니다. 갱신 때 함께 새로 고칩니다.</p>
+    <div class="card">
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="frame-wrap">
+        <iframe id="frame" title="원본 경쟁률 페이지" referrerpolicy="no-referrer"></iframe>
+      </div>
+      <a class="open-link" id="openLink" target="_blank" rel="noopener">새 창에서 열기 ↗</a>
+    </div>
+  </section>
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const TRACKS = [
+  { key: "일반", label: "일반전형" },
+  { key: "사회통합", label: "사회통합" },
+  { key: "특례", label: "고입특례" },
+  { key: "보훈", label: "보훈자 자녀" },
+  { key: "외국인", label: "외국인" },
+];
+const LANG_ORDER = ["영어과", "독일어과", "프랑스어과", "스페인어과", "중국어과", "일본어과", "러시아어과"];
+const POLL_MS = 60 * 1000; // data.json 은 약 5분마다 바뀌고, 화면은 1분마다 확인한다
+
+let data = null;
+let track = "일반";
+let tab = 0;
+let lastFetched = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const short = (n) => (n || "").replace("이화여자외국어고등학교", "이화외고").replace("외국어고등학교", "외고");
+const fmtR = (r) => (r == null ? "-" : r.toFixed(2));
+const trackKey = (caption) => (TRACKS.find((t) => caption.replace(/\s/g, "").includes(t.key)) || {}).key;
+const findTrack = (school, key) => (school.tracks || []).find((t) => trackKey(t.caption) === key);
+
+function cellColor(r) {
+  // 1.0 을 중심으로 한 발산형: 미달=파랑, 경쟁=빨강
+  if (r == null) return ["transparent", "var(--muted)"];
+  const steps = [
+    [0.5, "var(--b3)", "#fff"], [0.8, "var(--b2)", "#fff"], [0.95, "var(--b1)", "var(--text)"],
+    [1.05, "var(--mid)", "var(--text)"], [1.3, "var(--r1)", "var(--text)"], [1.6, "var(--r2)", "#fff"],
+    [2.0, "var(--r3)", "#fff"], [Infinity, "var(--r4)", "#fff"],
+  ];
+  for (const [lim, bg, fg] of steps) if (r < lim) return [bg, fg];
+}
+const LEGEND = [["0.5 미만", 0.3], ["0.5–0.8", 0.6], ["0.8–0.95", 0.9], ["≈1", 1], ["1.05–1.3", 1.2], ["1.3–1.6", 1.5], ["1.6–2", 1.8], ["2 이상", 2.5]];
+
+function deltaHtml(d) {
+  if (d == null) return "";
+  if (d === 0) return `<span class="delta zero">±0</span>`;
+  return `<span class="delta ${d > 0 ? "up" : ""}">${d > 0 ? "▲ +" : "▼ "}${d}</span>`;
+}
+
+function renderHeader() {
+  const asofs = [...new Set(data.schools.map((s) => s.as_of).filter(Boolean))];
+  $("asof").textContent = asofs.length ? asofs.sort().at(-1) : "-";
+  $("fetched").textContent = (data.fetched_at || "-").slice(5, 16);
+  const dl = data.schools.map((s) => s.deadline).find(Boolean);
+  $("deadline").innerHTML = dl ? `접수마감 <b>${esc(dl)}</b>` : "";
+  renderAgo();
+  const dot = $("dot");
+  dot.className = "status-dot" + (data.errors && data.errors.length ? " err" : "");
+  $("errors").innerHTML = (data.errors || []).map((e) =>
+    `<div class="err-box">가져오기 실패: ${esc(e.code)} — ${esc(e.error)} (직전 값을 표시 중)</div>`).join("");
+}
+
+function renderKpis() {
+  $("kpis").innerHTML = data.schools.map((s, i) => {
+    const g = findTrack(s, "일반");
+    const tot = s.summary && s.summary.total;
+    const gt = g && g.total;
+    const dsum = g ? g.units.reduce((a, u) => (u.delta == null ? a : (a ?? 0) + u.delta), null) : null;
+    const r = gt ? gt.ratio : null;
+    const tag = r == null ? "" : r < 1 ? `<span class="tag under">미달</span>` : `<span class="tag over">경쟁</span>`;
+    return `<div class="card kpi" data-tab="${i}" tabindex="0" title="원본 페이지 보기">
+      <div class="name"><span>${esc(short(s.name))} ${s.stale ? '<span class="stale">(갱신 실패)</span>' : ""}</span>${tag}</div>
+      <div class="big">${fmtR(r)}<small> : 1</small></div>
+      <div class="line">${gt ? `${gt.apply} / ${gt.inwon}명` : "-"} ${deltaHtml(dsum)}</div>
+      <div class="line">(전체 ${tot ? `${tot.apply}/${tot.inwon}명, ${fmtR(tot.ratio)}` : "-"})</div>
+    </div>`;
+  }).join("");
+  document.querySelectorAll(".kpi").forEach((el) => {
+    const go = () => { tab = +el.dataset.tab; renderTabs(true); $("tabs").scrollIntoView({ behavior: "smooth", block: "start" }); };
+    el.addEventListener("click", go);
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  });
+}
+
+function renderSeg() {
+  $("trackSeg").innerHTML = TRACKS.map((t) =>
+    `<button type="button" data-k="${t.key}" aria-pressed="${t.key === track}">${t.label}</button>`).join("");
+  $("trackSeg").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    track = b.dataset.k; renderSeg(); renderHeatmap(); renderRank();
+  }));
+}
+
+function unitCols() {
+  const set = new Set();
+  data.schools.forEach((s) => { const t = findTrack(s, track); t && t.units.forEach((u) => set.add(colOf(u))); });
+  const cols = [...set];
+  cols.sort((a, b) => (LANG_ORDER.indexOf(a) + 1 || 99) - (LANG_ORDER.indexOf(b) + 1 || 99));
+  return cols;
+}
+const colOf = (u) => (u.label.includes("(통합)") ? "통합모집" : u.label);
+
+function tipAttrs(o) { return `data-tip="${esc(JSON.stringify(o))}"`; }
+
+function renderHeatmap() {
+  const cols = unitCols();
+  let h = `<thead><tr><th class="row">학교</th>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}<th>합계</th></tr></thead><tbody>`;
+  for (const s of data.schools) {
+    const t = findTrack(s, track);
+    h += `<tr><th class="row">${esc(short(s.name))}</th>`;
+    for (const c of cols) {
+      const u = t && t.units.find((x) => colOf(x) === c);
+      if (!u) { h += `<td class="empty">·</td>`; continue; }
+      const [bg, fg] = cellColor(u.ratio);
+      h += `<td style="background:${bg};color:${fg}" ${tipAttrs({ t: `${short(s.name)} · ${u.label}`, r: u.ratio, a: u.apply, n: u.inwon, d: u.delta, det: u.detail })}>
+        <div class="r">${fmtR(u.ratio)}</div><div class="n">${u.apply ?? "-"}/${u.inwon ?? "-"}</div></td>`;
+    }
+    const tt = t && t.total;
+    if (tt) {
+      const [bg, fg] = cellColor(tt.ratio);
+      h += `<td class="sum" style="background:${bg};color:${fg}" ${tipAttrs({ t: `${short(s.name)} · ${t.caption} 합계`, r: tt.ratio, a: tt.apply, n: tt.inwon })}>
+        <div class="r">${fmtR(tt.ratio)}</div><div class="n">${tt.apply}/${tt.inwon}</div></td>`;
+    } else h += `<td class="empty">·</td>`;
+    h += `</tr>`;
+  }
+  $("heatmap").innerHTML = h + "</tbody>";
+  $("legend").innerHTML = "경쟁률 " + LEGEND.map(([l, v]) => {
+    const [bg] = cellColor(v);
+    return `<span class="sw" style="background:${bg}"></span><span class="lbl">${l}</span>`;
+  }).join("");
+}
+
+function renderRank() {
+  const rows = [];
+  for (const s of data.schools) {
+    const t = findTrack(s, track);
+    if (!t) continue;
+    for (const u of t.units) rows.push({ s: short(s.name), u, label: u.label.includes("(통합)") ? "통합모집" : u.label });
+  }
+  rows.sort((a, b) => (b.u.ratio ?? -1) - (a.u.ratio ?? -1));
+  const max = Math.max(1.2, ...rows.map((r) => r.u.ratio || 0)) * 1.05;
+  const tl = TRACKS.find((t) => t.key === track).label;
+  $("rankSub").textContent = `${tl} · ${rows.length}개 모집단위, 경쟁률 높은 순. 점선은 1.00 : 1, 흐린 막대는 미달.`;
+  $("rank").innerHTML = rows.map((r) => {
+    const w = ((r.u.ratio || 0) / max) * 100;
+    return `<div class="lab" title="${esc(r.s + " " + r.u.label)}">${esc(r.s)} <span class="s">${esc(r.label)}</span></div>
+      <div class="track" ${tipAttrs({ t: `${r.s} · ${r.u.label}`, r: r.u.ratio, a: r.u.apply, n: r.u.inwon, d: r.u.delta, det: r.u.detail })}>
+        <div class="fill ${r.u.ratio != null && r.u.ratio < 1 ? "under" : ""}" style="width:${w}%"></div>
+        <div class="refline" style="left:${(1 / max) * 100}%"></div>
+      </div>
+      <div class="val"><b>${fmtR(r.u.ratio)}</b> <span style="color:var(--text-2)">${r.u.apply ?? "-"}/${r.u.inwon ?? "-"}</span></div>`;
+  }).join("");
+}
+
+function renderTrackMatrix() {
+  let h = `<thead><tr><th class="row">학교</th>${TRACKS.map((t) => `<th>${t.label}</th>`).join("")}<th>전체</th></tr></thead><tbody>`;
+  for (const s of data.schools) {
+    h += `<tr><th class="row">${esc(short(s.name))}</th>`;
+    for (const tr of TRACKS) {
+      const u = s.summary && s.summary.units.find((x) => trackKey(x.label) === tr.key);
+      if (!u) { h += `<td class="empty">·</td>`; continue; }
+      const [bg, fg] = cellColor(u.ratio);
+      h += `<td style="background:${bg};color:${fg}" ${tipAttrs({ t: `${short(s.name)} · ${u.label}`, r: u.ratio, a: u.apply, n: u.inwon })}>
+        <div class="r">${fmtR(u.ratio)}</div><div class="n">${u.apply}/${u.inwon}</div></td>`;
+    }
+    const tt = s.summary && s.summary.total;
+    if (tt) {
+      const [bg, fg] = cellColor(tt.ratio);
+      h += `<td class="sum" style="background:${bg};color:${fg}" ${tipAttrs({ t: `${short(s.name)} · 전체`, r: tt.ratio, a: tt.apply, n: tt.inwon })}>
+        <div class="r">${fmtR(tt.ratio)}</div><div class="n">${tt.apply}/${tt.inwon}</div></td>`;
+    } else h += `<td class="empty">·</td>`;
+    h += "</tr>";
+  }
+  $("trackMatrix").innerHTML = h + "</tbody>";
+}
+
+function renderTabs(forceLoad) {
+  $("tabs").innerHTML = data.schools.map((s, i) =>
+    `<button type="button" role="tab" aria-selected="${i === tab}" data-i="${i}">${esc(short(s.name))}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { tab = +b.dataset.i; renderTabs(true); }));
+  const s = data.schools[tab];
+  if (!s) return;
+  $("openLink").href = s.url;
+  if (forceLoad || $("frame").dataset.url !== s.url) {
+    $("frame").dataset.url = s.url;
+    $("frame").src = s.url + (s.url.includes("?") ? "&" : "?") + "_=" + Date.now();
+  }
+}
+
+// 툴팁
+const tip = $("tip");
+document.addEventListener("mousemove", (e) => {
+  const el = e.target.closest("[data-tip]");
+  if (!el) { tip.style.opacity = 0; return; }
+  const o = JSON.parse(el.dataset.tip);
+  let h = `<b>${esc(o.t)}</b><br>경쟁률 ${fmtR(o.r)} : 1<br>지원 ${o.a ?? "-"}명 / 모집 ${o.n ?? "-"}명`;
+  if (o.d != null) h += `<br>직전 대비 ${o.d > 0 ? "+" : ""}${o.d}명`;
+  if (o.det && o.det.length) h += "<br>" + o.det.map((d) => `· ${esc(d.label)}: ${d.apply ?? "-"}`).join("<br>");
+  tip.innerHTML = h;
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  const y = e.clientY + 16 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16;
+  tip.style.left = x + "px"; tip.style.top = y + "px"; tip.style.opacity = 1;
+});
+
+async function load(reloadFrame) {
+  $("dot").className = "status-dot loading";
+  try {
+    const res = await fetch("data.json?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const d = await res.json();
+    if (!d.schools || !d.schools.length) throw new Error("아직 수집된 데이터가 없습니다");
+    const changed = d.fetched_at !== lastFetched;
+    lastFetched = d.fetched_at;
+    data = d;
+    if (changed || reloadFrame) {
+      renderHeader(); renderKpis(); renderSeg(); renderHeatmap(); renderRank(); renderTrackMatrix(); renderTabs(reloadFrame || changed);
+    } else renderHeader();
+  } catch (e) {
+    $("dot").className = "status-dot err";
+    $("errors").innerHTML = `<div class="err-box">데이터를 불러오지 못했습니다: ${esc(e.message)}</div>`;
+  }
+}
+
+function renderAgo() {
+  if (!lastFetched) return;
+  const t = Date.parse(lastFetched.replace(" ", "T") + "+09:00");
+  const min = Math.max(0, Math.floor((Date.now() - t) / 60000));
+  $("ago").textContent = `(${min ? min + "분 전" : "방금"})`;
+  $("ago").style.color = min >= 20 ? "#d03b3b" : "";
+  $("ago").title = min >= 20 ? "자동 수집이 늦어지고 있습니다" : "";
+}
+setInterval(() => load(false), POLL_MS);
+setInterval(renderAgo, 15000);
+$("reload").addEventListener("click", () => load(true));
+load(true);
+</script>
+</body>
+</html>
